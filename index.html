@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kıpır kıpır: kendi flipbook defterini yap</title>
+<meta name="description" content="Kendini kare kare çek, sayfalarını çevirdikçe canlanan bir deftere dönüştür.">
+<meta name="theme-color" content="#fbf3e0">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='M18 14 84 11 87 88 15 86Z' fill='%23f4bfd0' stroke='%233b3040' stroke-width='6' stroke-linejoin='round'/><path d='M8 32h20M8 52h20M8 71h20' stroke='%233b3040' stroke-width='6' stroke-linecap='round'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@400..700&display=swap">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body data-sahne="giris">
+
+<header class="ust">
+  <h1 class="logo"><button data-is="basa" title="Başa dön">Kıpır kıpır</button></h1>
+  <button class="ses" id="ses" aria-pressed="true">Ses açık</button>
+</header>
+
+<main>
+  <!-- Kitap: girişte örneği, sonra senin çektiğini gösterir -->
+  <section class="kitaplik" id="kitaplik" aria-label="Flipbook defteri">
+    <svg class="karalama k1" viewBox="0 0 60 60" aria-hidden="true"><path d="M31 6 38 23 55 24 42 36 47 53 31 44 15 54 19 36 6 25 24 22Z"/></svg>
+    <svg class="karalama k2" viewBox="0 0 60 60" aria-hidden="true"><path d="M30 31c-3-5 6-7 8 0s-7 14-15 9-7-20 5-24 26 5 23 20-19 22-31 16"/></svg>
+    <svg class="karalama k3" viewBox="0 0 60 60" aria-hidden="true"><path d="M30 51C9 35 6 21 15 13c8-5 14 2 15 9 3-8 11-13 18-7 8 9-2 23-18 36Z"/></svg>
+    <canvas id="kitap" tabindex="0" role="application"
+      aria-label="Flipbook defteri. Sayfayı sürükleyerek ya da ok tuşlarıyla çevir, boşluk tuşuyla oynat."></canvas>
+  </section>
+
+  <!-- Ayna: hem kamera hem yüklenen video burada görünür -->
+  <section class="oda" aria-label="Kamera">
+    <div class="aynalik">
+      <canvas id="ayna" role="img" aria-label="Kameradaki görüntün"></canvas>
+      <div class="gerisayim" id="gerisayim" aria-live="assertive"></div>
+    </div>
+
+    <div class="masa" id="masa" tabindex="-1">
+      <h2 id="masaBaslik" aria-live="polite">Poz ver</h2>
+
+      <fieldset>
+        <legend>Nasıl görünsün?</legend>
+        <div class="secenek" id="gorunumler"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend id="sureBaslik">Çekim ne kadar sürsün?</legend>
+        <div class="secenek" id="sureler"></div>
+      </fieldset>
+
+      <label class="klip" id="klipKutu">Videonun neresinden başlasın?
+        <input type="range" id="klip" min="0" max="100" value="0" step="0.05">
+        <output id="klipZaman" for="klip"></output>
+      </label>
+
+      <div class="dugmeler">
+        <button class="kurdele" id="cek">Çekime başla</button>
+        <button class="sade" data-is="vazgec">Vazgeç</button>
+      </div>
+      <p class="not">Görüntülerin cihazından çıkmaz, hiçbir yere yüklenmez.</p>
+    </div>
+  </section>
+
+  <section class="dikis" aria-live="polite">
+    <h2 tabindex="-1">Sayfalar dikiliyor</h2>
+    <progress aria-label="Sayfalar dikiliyor" id="ilerleme" max="1" value="0"></progress>
+  </section>
+
+  <section class="dert" role="alert">
+    <h2 id="dertBaslik" tabindex="-1"></h2>
+    <p id="dertMetin"></p>
+    <div class="dugmeler">
+      <button class="kurdele" data-is="kamera">Tekrar dene</button>
+      <button class="kurdele parmak" data-is="telefonKamera">Telefon kamerasıyla çek</button>
+      <button class="sade" data-is="video">Videodan yap</button>
+      <button class="sade" data-is="vazgec">Başa dön</button>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="alt-giris">
+    <p class="tanitim">Sayfayı sürükle, kedi koşsun. Sonra kendi defterini çek.</p>
+    <div class="dugmeler">
+      <button class="kurdele" data-is="kamera">Defterimi çek</button>
+      <button class="sade" data-is="video">Videodan yap</button>
+      <button class="sade" data-is="ornek">Bunu oynat</button>
+    </div>
+  </div>
+
+  <div class="alt-kitap">
+    <div class="oynatici">
+      <button class="ok" data-is="geri" aria-label="Önceki sayfa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8"/></svg></button>
+      <button class="kurdele" id="oynat" data-is="oynat">Oynat</button>
+      <button class="ok" data-is="ileri" aria-label="Sonraki sayfa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg></button>
+    </div>
+    <label class="cetvel"><span id="sayfaYazi">Sayfa 1 / 24</span>
+      <input type="range" id="cetvel" min="0" max="23" value="0" aria-label="Sayfa">
+    </label>
+    <div class="secenek" id="hizlar" role="group" aria-label="Çevirme hızı"></div>
+    <div class="dugmeler">
+      <button class="sade" data-is="gif" id="gifDugme">GIF yap</button>
+      <button class="sade" data-is="a4" id="a4Dugme">Kitapçık yazdır</button>
+      <button class="sade" data-is="yeni">Yeniden çek</button>
+    </div>
+  </div>
+</footer>
+
+<input type="file" id="dosya" accept="video/*" hidden>
+<input type="file" id="telefonKamera" accept="video/*" capture="user" hidden>
+
+<dialog id="videoKutu" aria-labelledby="videoBaslik">
+  <h2 id="videoBaslik">Hangi videodan?</h2>
+  <div class="dugmeler">
+    <button class="kurdele" data-is="dosya">Kendi videonu seç</button>
+    <button class="sade parmak" data-is="telefonKamera">Şimdi video çek</button>
+  </div>
+  <p>ya da hazır birini dene</p>
+  <div class="hazirlar" id="hazirlar"></div>
+  <p class="not" id="videoNot" role="status"></p>
+  <button class="sade" data-is="videoKapat">Kapat</button>
+</dialog>
+
+<dialog id="ciktiKutu" aria-labelledby="ciktiBaslik">
+  <h2 id="ciktiBaslik"></h2>
+  <img id="ciktiResim" alt="">
+  <p class="not" id="ciktiNot"></p>
+  <div class="dugmeler">
+    <button class="kurdele" id="ciktiPaylas" hidden>Paylaş</button>
+    <a class="kurdele" id="ciktiIndir">İndir</a>
+    <button class="sade" id="ciktiKapat">Kapat</button>
+  </div>
+</dialog>
+
+<noscript><p>Defter JavaScript ile çalışır. Tarayıcı ayarlarından açıp sayfayı yenile.</p></noscript>
+
+<!-- Klasik script: index.html çift tıklayınca da çalışsın diye modül kullanılmadı -->
+<script src="js/veri/kapaklar.js"></script>
+<script src="js/cizim.js"></script>
+<script src="js/kitap.js"></script>
+<script src="js/gif.js"></script>
+<script src="js/pdf.js"></script>
+<script src="js/uygulama.js"></script>
+</body>
+</html>
