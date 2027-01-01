@@ -9,7 +9,7 @@ class Kitap {
     this.c = tuvalEl;
     this.g = tuvalEl.getContext("2d");
     Object.assign(this, { degisti, cevrildi, yonDegisti });
-    this.on = []; this.arka = []; this.aci = [];
+    this.on = []; this.arka = null; this.aci = [];
     this.yer = 0; this.sure = .34;
     this.tutulan = null; this.kosu = 0;
     this.dikey = false;
@@ -17,9 +17,9 @@ class Kitap {
     new ResizeObserver(() => this.olc()).observe(tuvalEl);
   }
 
-  sayfalariKoy({ on, arka, yan }, yer = 0) {
+  sayfalariKoy({ on, arka }, yer = 0) {
     this.dur();
-    this.on = on; this.arka = arka; this.yanKagit = yan;
+    this.on = on; this.arka = arka;
     this.aci = on.map((_, i) => i < yer ? 1 : 0);
     this.tutulan = null;
     this.yer = yer;
@@ -35,17 +35,11 @@ class Kitap {
     this.c.width = en * o; this.c.height = boy * o;
     this.o = o; this.en = en; this.boy = boy;
     const dikey = matchMedia("(max-width: 639px) and (orientation: portrait)").matches;
-    if (dikey) {
-      const oran = DUZEN.dikey.boy / DUZEN.dikey.en;
-      // üst sayfanın ucu sığmazsa dışarıda kalır, alttaki sayfa büyük görünsün
-      this.sh = Math.min(en - 34, (boy - 26) / 1.6 / oran); this.sw = this.sh * oran;
-      this.sirt = 2 * this.sw + 30 <= boy ? boy / 2 : boy - this.sw - 15;
-      this.ust = (en - this.sh) / 2;
-    } else {
-      const oran = DUZEN.yatay.boy / DUZEN.yatay.en;
-      this.sw = Math.min((en - 60) / 2, boy * .88 / oran); this.sh = this.sw * oran;
-      this.sirt = en / 2; this.ust = (boy - this.sh) / 2;
-    }
+    const pay = 31, oran = .75;      // kapak sayfadan 9 taşar, çevresinde gölgeye yer kalır
+    if (dikey) { this.sw = Math.max(40, Math.min(boy / 2 - pay, (en - 2 * pay + 18) * oran)); this.sh = this.sw / oran; this.sirt = boy / 2; this.ust = (en - this.sh) / 2; }
+    else { this.sw = Math.max(40, Math.min(en / 2 - pay, (boy - 2 * pay) / oran)); this.sh = this.sw * oran; this.sirt = en / 2; this.ust = (boy - this.sh) / 2; }
+    if (this.bez) this.bez.width = 0;
+    this.bez = kapakBezi(this.sw + 18, this.sh + 18, 28, dikey ? 7 : 0, dikey ? 0 : 7, o);
     if (dikey !== this.dikey) {
       this.dikey = dikey;
       if (this.on.length) { const oynuyordu = this.oynuyor; this.dur(); this.on = []; this.yonDegisti(this.yer, oynuyordu); }     // sayfalar yeni yöne göre yeniden dizilir
@@ -123,26 +117,18 @@ class Kitap {
     const o = this.o;
     this.dikey ? g.setTransform(0, o, o, 0, 0, 0) : g.setTransform(o, 0, 0, o, 0, 0);
     g.clearRect(0, 0, Math.max(this.en, this.boy), Math.max(this.en, this.boy));
-    if (!this.on.length) return;
-    const N = this.on.length, cevrik = this.aci.filter(a => a > .5).length;
-
-    // defterin kapağı, elle çizilmiş
-    kalem(g, elKutu(sirt - sw - 11, ust - 10, 2 * sw + 22, sh + 21, 11, 1.3), RENK.murekkep, 2.2, RENK.acik);
-    // alttaki yapraklar: okunan taraf kalınlaşır
-    const kalin = k => Math.round(k / N * 4) + 1;
-    for (const [y, k] of [[-1, kalin(cevrik)], [1, kalin(N - cevrik)]])
-      for (let i = k; i >= 0; i--) {
-        g.fillStyle = RENK.kagit; g.strokeStyle = i ? RENK.soluk : RENK.murekkep; g.lineWidth = i ? .7 : 1.6;
-        const x = y < 0 ? sirt - sw - i * 1.5 : sirt, w = sw + i * 1.5;
-        g.fillRect(x, ust + i, w, sh); g.strokeRect(x, ust + i, w, sh);
-      }
-
+    const tahta = x => g.drawImage(this.bez, x - 9 - 28, ust - 9 - 28, sw + 18 + 56, sh + 18 + 56);
+    tahta(sirt - sw);
+    const N = this.on.length;
+    if (!N) { tahta(sirt); return this.tel(); }
     // düz duran iki sayfa
     let sol = -1; while (sol + 1 < N && this.aci[sol + 1] >= 1) sol++;
     let sag = N - 1; while (sag > 0 && this.aci[sag - 1] <= 0) sag--;
-    const solR = sol < 0 ? this.yanKagit : this.arka[sol], sagR = this.on[sag];
-    g.drawImage(solR, sirt - sw, ust, sw, sh);
-    g.drawImage(sagR, sirt, ust, sw, sh);
+    this.yigin(-1, sol + 1);
+    if (sol >= 0) g.drawImage(this.arka, sirt - sw, ust, sw, sh);
+    tahta(sirt);
+    this.yigin(1, N - sag);
+    g.drawImage(this.on[sag], sirt, ust, sw, sh);
 
     // havadaki yapraklar: önce sağdakiler (alttan üste), sonra soldakiler
     const havada = [];
@@ -150,24 +136,46 @@ class Kitap {
     havada.filter(i => this.aci[i] <= .5).reverse().forEach(i => this.yaprak(i));
     havada.filter(i => this.aci[i] > .5).forEach(i => this.yaprak(i));
 
-    // defterin halkaları, sayfaların üstünden geçer
-    const rx = sw * .05 + 5;
+    this.tel();
+  }
+  /* Üstte olmayan yaprakların kenarları: okudukça bir taraf incelir, öbürü kalınlaşır */
+  yigin(yon, adet) {
+    const { g, sw, sh, sirt, ust } = this, n = Math.min(adet, 16), r = rastgele(adet * 31 + yon);
+    for (let j = n; j >= 1; j--) {
+      const k = j * .85 + (r() - .5) * .5, y = ust + j * .42 + (r() - .5) * .4, t = j / 16;
+      g.fillStyle = `rgb(${250 - t * 24},${240 - t * 28},${226 - t * 28})`;
+      g.fillRect(yon < 0 ? sirt - sw - k : sirt, y, sw + k, sh);
+    }
+  }
+  /* Deliklerden geçen tel: her halka delikten çıkıp sırtı dolanır */
+  tel() {
+    const { g, sw, sh, sirt, ust } = this, olcek = sw / (this.dikey ? 360 : 480), ic = DELIK / 2 * olcek;
+    const rx = ic * 1.3 + 5 * olcek, ry = Math.max(4.5, rx * .74), x = sirt + ic * .25, kalin = Math.max(1.8, 2.8 * olcek);
+    const halka = (x, y, renk, w, a = 0, b = 7) => { g.strokeStyle = renk; g.lineWidth = w; g.beginPath(); g.ellipse(x, y, rx, ry, -.08, a, b); g.stroke(); };
+    g.lineCap = "round";
     HALKALAR.forEach((h, i) => {
-      const y = ust + sh * h, p = elYolu(cember(sirt, y, rx, rx * .62, -.08), { tohum: i + 2, titre: .7, kapali: true });
-      kalem(g, p, RENK.murekkep, 4.4); kalem(g, p, "#e3c78d", 2);
+      const y = ust + sh * h;
+      if (i < 4) {
+        const y2 = ust + sh * HALKALAR[i + 1];
+        g.strokeStyle = "rgba(178,150,106,.8)"; g.lineWidth = kalin; g.beginPath(); g.moveTo(x - rx * .55, y + ry * .6); g.quadraticCurveTo(x - rx * .9, (y + y2) / 2, x - rx * .55, y2 - ry * .6); g.stroke();
+      }
+      halka(x + 1.5, y + 2, "rgba(110,70,70,.24)", kalin * 1.5);
+      halka(x, y, RENK.tel, kalin);
+      halka(x - .7, y - .9, "rgba(255,250,238,.65)", Math.max(.8, kalin * .36), Math.PI * .8, Math.PI * 1.7);
     });
   }
 
   yaprak(i) {
-    const { g, sw, sh, sirt, ust } = this, a = this.aci[i], S = 26;
+    const { g, sw, sh, sirt, ust } = this, a = this.aci[i], S = 48;
     const kalkis = Math.sin(Math.PI * a), taban = Math.PI * a;
     const yon = this.tutulan?.i === i ? .35 : (i < this.yer ? 1 : -1);   // ucu geriden gelir
-    const goz = sw * 7, ufuk = ust + sh * (this.dikey ? .5 : .7);
+    const goz = sw * (this.dikey ? 8 : 5), ufuk = ust + sh / 2;
 
     // alttaki sayfaya düşen gölge
     const uc = Math.cos(taban) * sw;
-    g.fillStyle = `rgba(59,48,64,${.09 * kalkis})`;
-    g.fillRect(Math.min(sirt, sirt + uc), ust, Math.abs(uc) * 1.02 + sw * .06 * kalkis, sh);
+    const taraf = a < .5 ? 1 : -1, erim = Math.min(sw, Math.abs(uc) + sw * .3 * kalkis), golgeR = g.createLinearGradient(sirt, 0, sirt + taraf * erim, 0);
+    golgeR.addColorStop(0, `rgba(90,50,45,${.22 * kalkis})`); golgeR.addColorStop(.6, `rgba(90,50,45,${.08 * kalkis})`); golgeR.addColorStop(1, "rgba(90,50,45,0)");
+    g.fillStyle = golgeR; g.fillRect(taraf < 0 ? sirt - erim : sirt, ust, erim, sh);
 
     let x = 0, z = 0;
     const seritler = [];
@@ -188,17 +196,18 @@ class Kitap {
     const tam = v => Math.round(v * this.o) / this.o;   // tam piksele oturt: şerit arası iz kalmasın
     for (const s of seritler) {
       const [X1, u1, v1] = nokta(s.x, s.z1), [X2, u2, v2] = nokta(s.x2, s.z2);
-      const onYuz = X2 > X1, r = onYuz ? this.on[i] : this.arka[i], w = r.width / S;
+      const onYuz = X2 > X1, r = onYuz ? this.on[i] : this.arka, w = r.width / S;
       const sol = tam(Math.min(X1, X2)), en = tam(Math.max(X1, X2)) - sol;
       if (en <= 0) continue;
       const y = Math.min(u1, u2), h = Math.max(v1, v2) - y;
       g.drawImage(r, onYuz ? s.k * w : r.width - (s.k + 1) * w, 0, w, r.height, sol, y, en, h);
       const golge = onYuz ? .34 * (1 - Math.cos(s.f)) : .3 * (1 + Math.cos(s.f));
-      g.fillStyle = `rgba(80,60,60,${golge})`;
+      g.fillStyle = `rgba(70,42,38,${golge})`;
       g.fillRect(sol, y, en, h);
     }
     g.restore();
-    g.strokeStyle = RENK.murekkep; g.lineWidth = 1.4; g.lineJoin = "round"; g.stroke();   // yaprağın mürekkep hattı
+    // kâğıdın kesik kenarı
+    const [kx, k1, k2] = nokta(x, z); g.strokeStyle = "rgba(140,105,80,.55)"; g.lineWidth = 1.3; g.beginPath(); g.moveTo(kx, k1); g.lineTo(kx, k2); g.stroke();
   }
 
   /* --- dokunma, tekerlek, klavye --- */

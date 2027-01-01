@@ -19,7 +19,7 @@ function kartCiz(kaynak, no, ayar) {
     const art = resimSayfasi(kaynak, no, "baski", ayar, 1.6), w = 75, h = 56.25;
     g.fillStyle = RENK.kagit; g.fillRect(KART.cilt, 0, KART.en - KART.cilt, KART.boy);
     g.drawImage(art, KART.cilt + 1.5, (KART.boy - h) / 2, w, h); art.width = 0;
-    g.fillStyle = "#f3eee4"; g.fillRect(0, 0, KART.cilt, KART.boy);
+    g.fillStyle = "#f6e9e4"; g.fillRect(0, 0, KART.cilt, KART.boy);
     g.strokeStyle = "#b8aca4"; g.lineWidth = .18; g.setLineDash([1.2, 1.2]);
     g.beginPath(); g.moveTo(KART.cilt, 0); g.lineTo(KART.cilt, KART.boy); g.stroke();
     for (const o of [.36, .68]) { g.beginPath(); g.arc(KART.cilt / 2, KART.boy * o, 2.2, 0, 7); g.stroke(); }
@@ -30,7 +30,7 @@ function kartCiz(kaynak, no, ayar) {
   });
 }
 const ustYazi = () => parca(192, 21, 16, g => {
-  g.fillStyle = RENK.pembe; g.font = `700 8px ${YAZI}`; g.fillText("Kitapçığını yap", 0, 6.4);
+  g.fillStyle = RENK.isaret; g.font = `700 8px ${YAZI}`; g.fillText("Kitapçığını yap", 0, 6.4);
   g.fillStyle = RENK.murekkep; g.font = `4.3px ${YAZI}`;
   ["1. Yazdırırken %100 (gerçek boyut) seç, küçültme.", "2. Gri çizgilerden kes: her sayfadan 8 kart, toplam 24 kart çıkar."].forEach((s, i) => g.fillText(s, 0, 12.6 + i * 5));
   ["3. 1 numara en üstte olacak şekilde sırayla diz.", "4. Sol kenarı zımbala ya da yapıştır, sağdan çevir."].forEach((s, i) => g.fillText(s, 103, 12.6 + i * 5));
